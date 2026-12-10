@@ -617,8 +617,27 @@
     overflow: hidden;
 }
 .dre-table-card:fullscreen {
-    padding: 1.25rem;
-    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: hidden;
+}
+.dre-table-card:fullscreen .dre-card-header {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+}
+.dre-table-card:fullscreen .dre-table-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    width: 100%;
 }
 .dre-card-header,
 .dre-chart-header {

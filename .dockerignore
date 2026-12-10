@@ -4,6 +4,9 @@
 .codex
 .env
 .docker/.env.production
+.docker/migration-runtime
+.docker/docker-compose.migration.json
+.docker/.migration-state.json
 .docker/logs
 .venv
 venv
