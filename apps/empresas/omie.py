@@ -160,6 +160,22 @@ def _eh_pagina_sem_registros_omie(detalhe):
     )
 
 
+def _eh_listagem_contas_correntes_vazia_omie(request, detalhe):
+    # Only this listing's explicit no-results message is an empty result.
+    # The same HTTP status/message on a write or another API is still an error.
+    texto = re.sub(r"\s+", " ", str(detalhe or "")).strip().casefold()
+    texto = re.sub(r"^error:\s*", "", texto).rstrip("!. ")
+    if texto != "nenhuma conta corrente foi encontrada":
+        return False
+    if getattr(request, "full_url", None) != CONTAS_CORRENTES_URL:
+        return False
+    try:
+        payload = json.loads(request.data.decode("utf-8"))
+    except (AttributeError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return isinstance(payload, dict) and payload.get("call") == "ListarContasCorrentes"
+
+
 def _eh_conta_corrente_nao_cadastrada_omie(detalhe):
     detalhe_normalizado = str(detalhe or "").casefold()
     return "conta corrente" in detalhe_normalizado and (
@@ -205,7 +221,7 @@ def _pagina_requisicao_omie(request):
     return parametros[0].get("pagina") or parametros[0].get("nPagina") or 1
 
 
-def _resposta_sem_registros_omie(request):
+def _resposta_sem_registros_omie(request, preservar_ausentes=False):
     pagina = _pagina_requisicao_omie(request)
     return _RespostaOmieLocal(
         {
@@ -215,6 +231,7 @@ def _resposta_sem_registros_omie(request):
             "total_de_registros": 0,
             "nTotPaginas": 1,
             "nTotRegistros": 0,
+            "_omie_preservar_ausentes": preservar_ausentes,
         }
     )
 
@@ -266,6 +283,8 @@ def _abrir_requisicao_omie(request, timeout):
                 time.sleep(_espera_limite_requisicoes_omie(exc))
                 continue
             if exc.code == 500:
+                if _eh_listagem_contas_correntes_vazia_omie(request, detalhe):
+                    return _resposta_sem_registros_omie(request, preservar_ausentes=True)
                 if _eh_pagina_sem_registros_omie(detalhe):
                     return _resposta_sem_registros_omie(request)
                 if _eh_consumo_redundante_omie(detalhe):
@@ -4991,6 +5010,8 @@ def executar_sincronizacao_omie(sincronizacao_id):
                         )
                         continue
                     raise
+                if resposta.get("_omie_preservar_ausentes"):
+                    recurso["preservar_ausentes"] = True
                 itens = resposta.get(recurso["chave"]) or []
                 if "itens_vistos" in recurso:
                     unicos = []
@@ -5024,6 +5045,7 @@ def executar_sincronizacao_omie(sincronizacao_id):
             if (
                 recurso.get("modelo")
                 and not recurso.get("sincronizacao_incompleta")
+                and not recurso.get("preservar_ausentes")
                 and not (recurso.get("usar_periodo") and periodo_inicio and periodo_fim)
             ):
                 desativados = _desativar_registros_ausentes_na_omie(

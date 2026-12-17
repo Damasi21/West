@@ -1,12 +1,15 @@
 import json
 from contextlib import ExitStack
 from datetime import date
+from io import BytesIO
+from urllib.error import HTTPError
+from urllib.request import Request
 from unittest.mock import Mock, patch
 
 from django.test import TestCase, SimpleTestCase, override_settings
 
 from . import omie
-from .models import Empresa, IntegracaoOmie, ContaPagarOmie, SincronizacaoOmie
+from .models import Empresa, IntegracaoOmie, ContaPagarOmie, ContaCorrenteOmie, SincronizacaoOmie
 
 
 class FiltrosIncrementaisTests(SimpleTestCase):
@@ -67,6 +70,39 @@ class FiltrosIncrementaisTests(SimpleTestCase):
         self.assertEqual(parametros["dtAltDe"], "01/12/2026")
         self.assertEqual(parametros["dtAltAte"], "17/12/2026")
         self.assertNotIn("dtEmissaoDe", parametros)
+
+
+    @patch("apps.empresas.omie.time.sleep")
+    @patch("apps.empresas.omie.urlopen")
+    def test_ausencia_de_contas_correntes_e_lista_vazia_sem_repetir(self, abrir, dormir):
+        abrir.side_effect = HTTPError(omie.CONTAS_CORRENTES_URL, 500, "Internal Server Error", None,
+            BytesIO(b'{"faultstring":"ERROR: Nenhuma conta corrente foi encontrada!"}'))
+        integracao = Mock(app_key="teste")
+        integracao.obter_app_secret.return_value = "teste"
+        dados = omie.consultar_contas_correntes(integracao, 1,
+            inicio=date(2026, 12, 1), fim=date(2026, 12, 17))
+        self.assertEqual(dados["total_de_registros"], 0)
+        self.assertEqual(dados.get("ListarContasCorrentes", []), [])
+        self.assertTrue(dados["_omie_preservar_ausentes"])
+        abrir.assert_called_once()
+        dormir.assert_not_called()
+
+    @patch("apps.empresas.omie.urlopen")
+    def test_nao_esconde_falhas_reais_nem_ignora_erro_de_escrita(self, abrir):
+        for chamada, url, status, detalhe in (
+            ("ListarContasCorrentes", omie.CONTAS_CORRENTES_URL, 500, "Credenciais invalidas."),
+            ("ListarContasCorrentes", omie.CONTAS_CORRENTES_URL, 500, "Erro interno no servidor"),
+            ("ListarContasCorrentes", omie.CONTAS_CORRENTES_URL, 403, "ERROR: Nenhuma conta corrente foi encontrada!"),
+            ("AlterarContaCorrente", omie.CONTAS_CORRENTES_URL, 500, "ERROR: Nenhuma conta corrente foi encontrada!"),
+            ("ListarClientes", omie.CLIENTES_URL, 500, "ERROR: Nenhuma conta corrente foi encontrada!"),
+        ):
+            with self.subTest(chamada=chamada, status=status, detalhe=detalhe):
+                abrir.side_effect = HTTPError(url, status, "Error", None,
+                    BytesIO(json.dumps({"faultstring": detalhe}).encode()))
+                request = Request(url, data=json.dumps({"call": chamada, "param": [{"pagina": 1}]}).encode())
+                with self.assertRaisesMessage(omie.OmieAPIError, detalhe):
+                    omie._abrir_requisicao_omie(request, timeout=1)
+
 
 
 @override_settings(OMIE_SYNC_SAFETY_DAYS=0)
@@ -168,3 +204,32 @@ class SincronizacaoIncrementalTests(TestCase):
             self.assertEqual(sync.status, SincronizacaoOmie.Status.ERRO)
             self.assertIn("Falha temporaria", sync.erro)
             self.assertTrue(antigo.ativo_omie)
+
+    @patch("apps.empresas.omie.urlopen")
+    def test_financeiro_continua_sem_contas_correntes_e_preserva_as_ja_salvas(self, abrir):
+        consultar = omie.consultar_contas_correntes
+        conta = ContaCorrenteOmie.objects.create(empresa=self.empresa, codigo_omie=99,
+            descricao="Conta historica")
+        for periodo in ("mes_atual", "tudo"):
+            with self.subTest(periodo=periodo), ExitStack() as stack:
+                mocks = self.preparar_consultas(stack)
+                mocks["contas_correntes"].side_effect = consultar
+                abrir.side_effect = HTTPError(omie.CONTAS_CORRENTES_URL, 500, "Internal Server Error", None,
+                    BytesIO(b'{"faultstring":"ERROR: Nenhuma conta corrente foi encontrada!"}'))
+                mocks["contas_pagar"].return_value = {
+                    "total_de_paginas": 1, "total_de_registros": 1,
+                    "conta_pagar_cadastro": [{"codigo_lancamento_omie": 123,
+                        "valor_documento": 150, "status_titulo": "EMABERTO"}],
+                }
+                sync = SincronizacaoOmie.objects.create(empresa=self.empresa, recurso="financeiro", periodo=periodo)
+                omie.executar_sincronizacao_omie(sync.pk)
+                sync.refresh_from_db()
+                conta.refresh_from_db()
+                self.assertEqual(sync.status, SincronizacaoOmie.Status.CONCLUIDA, sync.erro)
+                self.assertTrue(conta.ativo_omie)
+                self.assertEqual(conta.descricao, "Conta historica")
+                titulo = ContaPagarOmie.objects.get(empresa=self.empresa, codigo_lancamento_omie=123)
+                self.assertEqual(titulo.valor_documento, 150)
+                self.assertEqual(sync.registros_processados, 1)
+                self.assertFalse(sync.erro)
+                self.assertEqual(sync.pagina_atual, sync.total_paginas)
