@@ -120,8 +120,10 @@ class NfeSaidaOmieTests(TestCase):
         self.assertEqual(params["tpNF"], "1")
         self.assertEqual(params["cApenasResumo"], "N")
         self.assertNotIn("apenas_importado_api", params)
-        self.assertEqual(params["dEmiInicial"], "01/10/2020")
-        self.assertEqual(params["dEmiFinal"], "31/10/2020")
+        self.assertEqual(params["filtrar_por_data_de"], "01/10/2020")
+        self.assertEqual(params["filtrar_por_data_ate"], "31/10/2020")
+        self.assertEqual(params["filtrar_apenas_inclusao"], "S")
+        self.assertNotIn("dEmiInicial", params)
 
     def test_worker_importa_paginas_em_comercial_e_master(self):
         consultas = (

@@ -2904,19 +2904,22 @@ class SincronizacaoClientesOmieTests(TestCase):
         payload_pedidos = json.loads(urlopen_mock.call_args.args[0].data)["param"][0]
         self.assertEqual(payload_pedidos["filtrar_por_data_de"], "01/09/2026")
         self.assertEqual(payload_pedidos["filtrar_por_data_ate"], "23/09/2026")
-        self.assertEqual(payload_pedidos["filtrar_apenas_inclusao"], "S")
+        self.assertNotIn("filtrar_apenas_inclusao", payload_pedidos)
+        self.assertNotIn("filtrar_apenas_alteracao", payload_pedidos)
 
         consultar_ordens_servico(self.integracao, 1, inicio=inicio, fim=fim)
         payload_os = json.loads(urlopen_mock.call_args.args[0].data)["param"][0]
         self.assertEqual(payload_os["filtrar_por_data_de"], "01/09/2026")
         self.assertEqual(payload_os["filtrar_por_data_ate"], "23/09/2026")
-        self.assertEqual(payload_os["filtrar_apenas_inclusao"], "S")
+        self.assertNotIn("filtrar_apenas_inclusao", payload_os)
+        self.assertNotIn("filtrar_apenas_alteracao", payload_os)
 
         consultar_contratos(self.integracao, 1, inicio=inicio, fim=fim)
         payload_contratos = json.loads(urlopen_mock.call_args.args[0].data)["param"][0]
         self.assertEqual(payload_contratos["filtrar_por_data_de"], "01/09/2026")
         self.assertEqual(payload_contratos["filtrar_por_data_ate"], "23/09/2026")
-        self.assertEqual(payload_contratos["filtrar_apenas_inclusao"], "S")
+        self.assertNotIn("filtrar_apenas_inclusao", payload_contratos)
+        self.assertNotIn("filtrar_apenas_alteracao", payload_contratos)
 
         consultar_nfses(self.integracao, 1, inicio=inicio, fim=fim)
         payload_nfses = json.loads(urlopen_mock.call_args.args[0].data)["param"][0]
@@ -3065,17 +3068,23 @@ class SincronizacaoClientesOmieTests(TestCase):
         for nome in (
             "consultar_contratos",
             "consultar_ordens_servico",
-            "consultar_nfses",
             "consultar_pedidos",
+            "consultar_clientes",
+            "consultar_projetos",
+            "consultar_produtos",
+            "consultar_vendedores",
+            "consultar_servicos",
         ):
             self.assertEqual(mocks[nome].call_args.kwargs["inicio"], inicio)
             self.assertEqual(mocks[nome].call_args.kwargs["fim"], fim)
 
-        self.assertNotIn("inicio", mocks["consultar_produtos"].call_args.kwargs)
+        self.assertNotIn("inicio", mocks["consultar_nfses"].call_args.kwargs)
         modelos_desativados = [chamada.args[0] for chamada in desativar_mock.call_args_list]
         self.assertNotIn(PedidoOmie, modelos_desativados)
         self.assertNotIn(OrdemServicoOmie, modelos_desativados)
-        self.assertNotIn(NfseOmie, modelos_desativados)
+        self.assertIn(NfseOmie, modelos_desativados)
+        self.assertNotIn(ProdutoOmie, modelos_desativados)
+        self.assertNotIn(CadastroOmie, modelos_desativados)
         self.assertNotIn(ContratoOmie, modelos_desativados)
 
     @patch("apps.empresas.omie.consultar_movimento_estoque")

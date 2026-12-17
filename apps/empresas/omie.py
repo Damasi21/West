@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import ssl
@@ -328,7 +329,30 @@ def _tipo_cadastro(tags):
     return CadastroOmie.Tipo.OUTRO
 
 
-def consultar_clientes(integracao, pagina, registros_por_pagina=50):
+def _filtros_inclusao_alteracao(operacao, inicio, fim, filtro_data="inclusao"):
+    """Use audit dates, never emission, due date or payment date.
+
+    APIs with independent ranges must be read twice (union), not with both
+    ranges in one request, which would intersect inclusion and alteration.
+    """
+    if not (inicio and fim):
+        return {}
+    de, ate = inicio.strftime("%d/%m/%Y"), fim.strftime("%d/%m/%Y")
+    if operacao in {"ListarMovimentos", "PesquisarLancamentos", "ListarLancCC"}:
+        prefixo = "dDtInc" if filtro_data == "inclusao" else "dDtAlt"
+        return {prefixo + "De": de, prefixo + "Ate": ate}
+    if operacao == "ListarCadastroServico":
+        prefixo = "dInclusao" if filtro_data == "inclusao" else "dAlteracao"
+        return {prefixo + "Inicial": de, prefixo + "Final": ate}
+    if operacao == "ListarRecebimentos":
+        return {"dtAltDe": de, "dtAltAte": ate}
+    filtros = {"filtrar_por_data_de": de, "filtrar_por_data_ate": ate}
+    if operacao == "ListarNF":
+        filtros["filtrar_apenas_" + filtro_data] = "S"
+    return filtros
+
+
+def consultar_clientes(integracao, pagina, registros_por_pagina=50, inicio=None, fim=None):
     payload = {
         "call": "ListarClientes",
         "param": [
@@ -341,6 +365,9 @@ def consultar_clientes(integracao, pagina, registros_por_pagina=50):
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         CLIENTES_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -368,7 +395,7 @@ def consultar_clientes(integracao, pagina, registros_por_pagina=50):
     return dados
 
 
-def consultar_projetos(integracao, pagina, registros_por_pagina=50):
+def consultar_projetos(integracao, pagina, registros_por_pagina=50, inicio=None, fim=None):
     payload = {
         "call": "ListarProjetos",
         "param": [
@@ -381,6 +408,9 @@ def consultar_projetos(integracao, pagina, registros_por_pagina=50):
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         PROJETOS_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -447,7 +477,7 @@ def consultar_departamentos(integracao, pagina, registros_por_pagina=50):
     return dados
 
 
-def consultar_vendedores(integracao, pagina, registros_por_pagina=100):
+def consultar_vendedores(integracao, pagina, registros_por_pagina=100, inicio=None, fim=None):
     payload = {
         "call": "ListarVendedores",
         "param": [
@@ -460,6 +490,9 @@ def consultar_vendedores(integracao, pagina, registros_por_pagina=100):
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         VENDEDORES_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -487,7 +520,7 @@ def consultar_vendedores(integracao, pagina, registros_por_pagina=100):
     return dados
 
 
-def consultar_produtos(integracao, pagina, registros_por_pagina=50):
+def consultar_produtos(integracao, pagina, registros_por_pagina=50, inicio=None, fim=None):
     payload = {
         "call": "ListarProdutos",
         "param": [
@@ -501,6 +534,9 @@ def consultar_produtos(integracao, pagina, registros_por_pagina=50):
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         PRODUTOS_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -654,6 +690,8 @@ def consultar_contas_correntes(
     integracao,
     pagina,
     registros_por_pagina=100,
+    inicio=None,
+    fim=None,
 ):
     payload = {
         "call": "ListarContasCorrentes",
@@ -667,6 +705,9 @@ def consultar_contas_correntes(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         CONTAS_CORRENTES_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -698,6 +739,8 @@ def consultar_contas_pagar(
     integracao,
     pagina,
     registros_por_pagina=20,
+    inicio=None,
+    fim=None,
 ):
     payload = {
         "call": "ListarContasPagar",
@@ -711,6 +754,9 @@ def consultar_contas_pagar(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         CONTAS_PAGAR_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -815,6 +861,8 @@ def consultar_contas_receber(
     integracao,
     pagina,
     registros_por_pagina=20,
+    inicio=None,
+    fim=None,
 ):
     payload = {
         "call": "ListarContasReceber",
@@ -828,6 +876,9 @@ def consultar_contas_receber(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         CONTAS_RECEBER_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -859,6 +910,9 @@ def consultar_lancamentos_conta_corrente(
     integracao,
     pagina,
     registros_por_pagina=20,
+    inicio=None,
+    fim=None,
+    filtro_data="inclusao",
 ):
     payload = {
         "call": "ListarLancCC",
@@ -871,6 +925,9 @@ def consultar_lancamentos_conta_corrente(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim, filtro_data)
+    )
     request = Request(
         LANCAMENTOS_CONTA_CORRENTE_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -902,6 +959,9 @@ def consultar_movimentos_financeiros(
     integracao,
     pagina,
     registros_por_pagina=500,
+    inicio=None,
+    fim=None,
+    filtro_data="inclusao",
 ):
     payload = {
         "call": "ListarMovimentos",
@@ -914,6 +974,9 @@ def consultar_movimentos_financeiros(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim, filtro_data)
+    )
     request = Request(
         MOVIMENTOS_FINANCEIROS_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -945,6 +1008,9 @@ def consultar_pesq_titulos_financeiros(
     integracao,
     pagina,
     registros_por_pagina=500,
+    inicio=None,
+    fim=None,
+    filtro_data="inclusao",
 ):
     payload = {
         "call": "PesquisarLancamentos",
@@ -957,6 +1023,9 @@ def consultar_pesq_titulos_financeiros(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim, filtro_data)
+    )
     request = Request(
         PESQUISAR_TITULOS_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -1130,8 +1199,6 @@ def consultar_pedidos(
             {
                 "filtrar_por_data_de": inicio.strftime("%d/%m/%Y"),
                 "filtrar_por_data_ate": fim.strftime("%d/%m/%Y"),
-                "filtrar_apenas_inclusao": "S",
-                "filtrar_apenas_alteracao": "N",
             }
         )
     payload = {
@@ -1305,6 +1372,9 @@ def consultar_recebimentos_nfe(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim)
+    )
     request = Request(
         RECEBIMENTOS_NFE_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -1630,6 +1700,9 @@ def consultar_servicos(
     integracao,
     pagina,
     registros_por_pagina=20,
+    inicio=None,
+    fim=None,
+    filtro_data="inclusao",
 ):
     payload = {
         "call": "ListarCadastroServico",
@@ -1642,6 +1715,9 @@ def consultar_servicos(
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim, filtro_data)
+    )
     request = Request(
         SERVICOS_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -1686,8 +1762,6 @@ def consultar_ordens_servico(
             {
                 "filtrar_por_data_de": inicio.strftime("%d/%m/%Y"),
                 "filtrar_por_data_ate": fim.strftime("%d/%m/%Y"),
-                "filtrar_apenas_inclusao": "S",
-                "filtrar_apenas_alteracao": "N",
             }
         )
     payload = {
@@ -1723,7 +1797,7 @@ def consultar_ordens_servico(
     return dados
 
 
-def consultar_nfes_saida(integracao, pagina, registros_por_pagina=50, inicio=None, fim=None):
+def consultar_nfes_saida(integracao, pagina, registros_por_pagina=50, inicio=None, fim=None, filtro_data="inclusao"):
     parametros = {
         "pagina": pagina,
         "registros_por_pagina": registros_por_pagina,
@@ -1731,19 +1805,15 @@ def consultar_nfes_saida(integracao, pagina, registros_por_pagina=50, inicio=Non
         "cApenasResumo": "N",
         "ordenar_por": "CODIGO",
     }
-    if inicio and fim:
-        parametros.update({
-            "dEmiInicial": inicio.strftime("%d/%m/%Y"),
-            "dEmiFinal": fim.strftime("%d/%m/%Y"),
-            "hEmiInicial": "00:00:00",
-            "hEmiFinal": "23:59:59",
-        })
     payload = {
         "call": "ListarNF",
         "param": [parametros],
         "app_key": integracao.app_key,
         "app_secret": integracao.obter_app_secret(),
     }
+    payload["param"][0].update(
+        _filtros_inclusao_alteracao(payload["call"], inicio, fim, filtro_data)
+    )
     request = Request(
         NFES_SAIDA_URL, data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST",
@@ -1830,8 +1900,6 @@ def consultar_contratos(
             {
                 "filtrar_por_data_de": inicio.strftime("%d/%m/%Y"),
                 "filtrar_por_data_ate": fim.strftime("%d/%m/%Y"),
-                "filtrar_apenas_inclusao": "S",
-                "filtrar_apenas_alteracao": "N",
             }
         )
     payload = {
@@ -4539,12 +4607,15 @@ def executar_sincronizacao_omie(sincronizacao_id):
             if recurso.get("usar_periodo") and periodo_inicio and periodo_fim:
                 kwargs["inicio"] = periodo_inicio
                 kwargs["fim"] = periodo_fim
+            if recurso.get("filtro_data"):
+                kwargs["filtro_data"] = recurso["filtro_data"]
             return recurso["consultar"](integracao, pagina, **kwargs)
 
         recursos = [
             {
                 "nome": "Clientes e fornecedores",
                 "consultar": consultar_clientes,
+                "usar_periodo": True,
                 "chave": "clientes_cadastro",
                 "salvar": _salvar_clientes,
                 "modelo": CadastroOmie,
@@ -4552,6 +4623,7 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Projetos",
                 "consultar": consultar_projetos,
+                "usar_periodo": True,
                 "chave": "cadastro",
                 "salvar": _salvar_projetos,
                 "modelo": ProjetoOmie,
@@ -4566,6 +4638,7 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Vendedores",
                 "consultar": consultar_vendedores,
+                "usar_periodo": True,
                 "chave": "cadastro",
                 "salvar": _salvar_vendedores,
                 "modelo": VendedorOmie,
@@ -4573,6 +4646,7 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Produtos",
                 "consultar": consultar_produtos,
+                "usar_periodo": True,
                 "chave": "produto_servico_cadastro",
                 "salvar": _salvar_produtos,
                 "modelo": ProdutoOmie,
@@ -4622,6 +4696,7 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Recebimentos de NF-e",
                 "consultar": consultar_recebimentos_nfe,
+                "usar_periodo": True,
                 "chave": "recebimentos",
                 "chave_total_paginas": "nTotPaginas",
                 "chave_total_registros": "nTotRegistros",
@@ -4639,6 +4714,8 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Servicos",
                 "consultar": consultar_servicos,
+                "usar_periodo": True,
+                "separar_inclusao_alteracao": True,
                 "chave": "cadastros",
                 "chave_total_paginas": "nTotPaginas",
                 "chave_total_registros": "nTotRegistros",
@@ -4655,6 +4732,7 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Contas correntes",
                 "consultar": consultar_contas_correntes,
+                "usar_periodo": True,
                 "chave": "ListarContasCorrentes",
                 "salvar": _salvar_contas_correntes,
                 "modelo": ContaCorrenteOmie,
@@ -4683,11 +4761,11 @@ def executar_sincronizacao_omie(sincronizacao_id):
                 "chave_total_registros": "nTotRegistros",
                 "salvar": _salvar_nfses,
                 "modelo": NfseOmie,
-                "usar_periodo": True,
             },
             {
                 "nome": "Contas a pagar",
                 "consultar": consultar_contas_pagar,
+                "usar_periodo": True,
                 "chave": "conta_pagar_cadastro",
                 "salvar": _salvar_contas_pagar,
                 "modelo": ContaPagarOmie,
@@ -4695,14 +4773,16 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "NF-e de saida",
                 "consultar": consultar_nfes_saida,
+                "usar_periodo": True,
+                "separar_inclusao_alteracao": True,
                 "chave": "nfCadastro",
                 "salvar": _salvar_nfes_saida,
                 "modelo": NfeSaidaOmie,
-                "usar_periodo": True,
             },
             {
                 "nome": "Contas a receber",
                 "consultar": consultar_contas_receber,
+                "usar_periodo": True,
                 "chave": "conta_receber_cadastro",
                 "salvar": _salvar_contas_receber,
                 "modelo": ContaReceberOmie,
@@ -4710,6 +4790,8 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Movimentos financeiros",
                 "consultar": consultar_movimentos_financeiros,
+                "usar_periodo": True,
+                "separar_inclusao_alteracao": True,
                 "chave": "movimentos",
                 "chave_total_paginas": "nTotPaginas",
                 "chave_total_registros": "nTotRegistros",
@@ -4719,6 +4801,8 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Titulos financeiros pesquisados",
                 "consultar": consultar_pesq_titulos_financeiros,
+                "usar_periodo": True,
+                "separar_inclusao_alteracao": True,
                 "chave": "titulosEncontrados",
                 "chave_total_paginas": "nTotPaginas",
                 "chave_total_registros": "nTotRegistros",
@@ -4728,6 +4812,8 @@ def executar_sincronizacao_omie(sincronizacao_id):
             {
                 "nome": "Lançamentos de conta corrente",
                 "consultar": consultar_lancamentos_conta_corrente,
+                "usar_periodo": True,
+                "separar_inclusao_alteracao": True,
                 "chave": "listaLancamentos",
                 "chave_total_paginas": "nTotPaginas",
                 "chave_total_registros": "nTotRegistros",
@@ -4801,7 +4887,7 @@ def executar_sincronizacao_omie(sincronizacao_id):
             "Titulos financeiros pesquisados": escopos(
                 SincronizacaoOmie.Recurso.FINANCEIRO
             ),
-            "LanÃ§amentos de conta corrente": escopos(
+            "Lançamentos de conta corrente": escopos(
                 SincronizacaoOmie.Recurso.FINANCEIRO
             ),
             "Pedidos": escopos(SincronizacaoOmie.Recurso.COMERCIAL),
@@ -4812,6 +4898,22 @@ def executar_sincronizacao_omie(sincronizacao_id):
                 for recurso in recursos
                 if recurso_selecionado in escopos_por_recurso.get(recurso["nome"], set())
             ]
+        if periodo_inicio and periodo_fim:
+            consultas = []
+            for recurso in recursos:
+                if recurso.get("separar_inclusao_alteracao"):
+                    # Share audit snapshots across both independently paginated queries.
+                    vistos = set()
+                    for filtro in ("inclusao", "alteracao"):
+                        consultas.append({
+                            **recurso,
+                            "nome": f"{recurso['nome']} ({filtro})",
+                            "filtro_data": filtro,
+                            "itens_vistos": vistos,
+                        })
+                else:
+                    consultas.append(recurso)
+            recursos = consultas
         avisos = []
 
         for recurso in recursos:
@@ -4890,6 +4992,16 @@ def executar_sincronizacao_omie(sincronizacao_id):
                         continue
                     raise
                 itens = resposta.get(recurso["chave"]) or []
+                if "itens_vistos" in recurso:
+                    unicos = []
+                    for item in itens:
+                        assinatura = hashlib.sha256(
+                            json.dumps(item, sort_keys=True, ensure_ascii=False).encode("utf-8")
+                        ).digest()
+                        if assinatura not in recurso["itens_vistos"]:
+                            recurso["itens_vistos"].add(assinatura)
+                            unicos.append(item)
+                    itens = unicos
 
                 with transaction.atomic():
                     processados = recurso["salvar"](sincronizacao.empresa, itens)
