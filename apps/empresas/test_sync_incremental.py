@@ -233,3 +233,22 @@ class SincronizacaoIncrementalTests(TestCase):
                 self.assertEqual(sync.registros_processados, 1)
                 self.assertFalse(sync.erro)
                 self.assertEqual(sync.pagina_atual, sync.total_paginas)
+
+    def test_documento_fiscal_longo_e_preservado_em_contas_pagar_e_receber(self):
+        from .models import ContaReceberOmie
+        # Read endpoints can return values beyond the documented write limit.
+        documento = "DOCUMENTO-FISCAL-" + "1234567890" * 30
+        for salvar, modelo in ((omie._salvar_contas_pagar, ContaPagarOmie),
+                               (omie._salvar_contas_receber, ContaReceberOmie)):
+            with self.subTest(modelo=modelo.__name__):
+                item = {"codigo_lancamento_omie": 456, "numero_documento_fiscal": documento,
+                        "valor_documento": 100}
+                self.assertEqual(salvar(self.empresa, [item]), 1)
+                conta = modelo.objects.get(empresa=self.empresa, codigo_lancamento_omie=456)
+                self.assertEqual(conta.numero_documento_fiscal, documento)
+                self.assertEqual(conta.dados_originais["numero_documento_fiscal"], documento)
+                item["numero_documento_fiscal"] = documento + "-ATUALIZADO"
+                self.assertEqual(salvar(self.empresa, [item]), 1)
+                conta.refresh_from_db()
+                self.assertEqual(conta.numero_documento_fiscal, item["numero_documento_fiscal"])
+                self.assertEqual(modelo.objects.filter(empresa=self.empresa, codigo_lancamento_omie=456).count(), 1)
