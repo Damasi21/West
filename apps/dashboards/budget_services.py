@@ -182,7 +182,7 @@ def budget_compras(
             empresa_id__in=empresas_ids,
             tipo_controle=dimensao,
         )
-        .select_related("configuracao")
+        .select_related("configuracao", "empresa")
         .order_by("referencia_nome", "referencia_codigo")
     )
     if area_slug == "financeiro":
@@ -223,7 +223,7 @@ def budget_compras(
             budget += _decimal(registro.limite_compra) * multiplicador
         gasto = gastos.get((limite.empresa_id, limite.referencia_codigo), Decimal("0"))
         percentual = (gasto / budget * Decimal("100")) if budget > 0 else Decimal("0")
-        if percentual >= 100:
+        if percentual > 100 or (area_slug != "financeiro" and percentual >= 100):
             tom = "danger"
             status["estourado"] += 1
         elif percentual >= 80:
@@ -240,6 +240,8 @@ def budget_compras(
         itens.append(
             {
                 "codigo": limite.referencia_codigo,
+                "empresa_id": limite.empresa_id,
+                "empresa_nome": limite.empresa.nome_fantasia or limite.empresa.nome,
                 "nome": nome,
                 "budget": budget,
                 "budget_fmt": _formatar_moeda(budget),

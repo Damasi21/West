@@ -1511,6 +1511,19 @@ def dashboard(request, empresa_slug, area_slug, dashboard_slug):
             departamentos=_valores_para_consulta(departamentos_selecionados, departamentos_opcoes) if area_slug == "financeiro" else None,
             categorias=_valores_para_consulta(categorias_selecionadas, categorias_opcoes) if area_slug == "financeiro" else None,
         )
+    if area_slug == "financeiro" and dashboard_slug == "budget":
+        from .budget_views import token_detalhes
+        from .budget_notifications import verificar_budget_com_seguranca
+        contexto["budget_detalhes_url"] = reverse("dashboards:budget_detalhes", args=[empresa.slug])
+        contexto["budget_detalhes_token"] = token_detalhes(
+            request.user, empresa, contexto["budget"], empresas_consulta_ids, projetos_consulta,
+            _valores_para_consulta(departamentos_selecionados, departamentos_opcoes),
+            _valores_para_consulta(categorias_selecionadas, categorias_opcoes),
+        )
+        # Canonical configured periods, independent of personal dashboard filters.
+        for empresa_budget in empresas:
+            if str(empresa_budget.pk) in {str(i) for i in empresas_consulta_ids}:
+                verificar_budget_com_seguranca(empresa_budget)
     if area_slug == "compras" and dashboard_slug == "score-de-fornecedor":
         contexto["score_fornecedor"] = score_fornecedores_compras(
             empresa,

@@ -1,4 +1,5 @@
-<section class="purchase-budget-dashboard">
+{% load l10n %}
+<section class="purchase-budget-dashboard" {% if area_slug == "financeiro" %}data-budget-financeiro data-details-url="{{ budget_detalhes_url }}" data-details-token="{{ budget_detalhes_token }}"{% endif %}>
     <div class="purchase-budget-kpis">
         <article class="purchase-budget-kpi">
             <div>
@@ -14,7 +15,7 @@
                 <strong>{{ dados.total_gasto_fmt }}</strong>
                 <small>{{ dados.percentual_total_fmt }} do orcamento consumido</small>
                 <div class="purchase-budget-track">
-                    <i style="width: {{ dados.percentual_total }}%"></i>
+                    <i style="width: {{ dados.percentual_total|unlocalize }}%"></i>
                 </div>
             </div>
             <i class="bi bi-cart-check"></i>
@@ -44,11 +45,35 @@
                     <small>RANKING</small>
                     <h2>Top itens por consumo - {{ dados.dimensao_rotulo }}</h2>
                 </div>
+                {% if area_slug == "financeiro" %}
+                    <div class="budget-ranking-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" class="form-control form-control-sm" placeholder="Buscar item..." aria-label="Buscar item do budget" data-budget-search>
+                    </div>
+                {% else %}
                 <button class="purchase-budget-detail-button" type="button" disabled>
                     <i class="bi bi-arrows-fullscreen"></i>
                 </button>
+                {% endif %}
             </div>
 
+            {% if area_slug == "financeiro" %}
+                <div class="purchase-budget-ranking" data-budget-ranking>
+                    {% for item in dados.itens %}
+                    <div class="purchase-budget-ranking-row purchase-budget-row-{{ item.tom }}" data-budget-row data-search="{{ item.nome }} {{ item.codigo }} {{ item.empresa_nome }}" {% if forloop.counter > 6 %}hidden{% endif %}>
+                        <div>
+                            <button type="button" class="budget-item-link" data-budget-item data-company="{{ item.empresa_id }}" data-code="{{ item.codigo }}" data-name="{{ item.nome }}">
+                                <i class="budget-item-dot" aria-hidden="true"></i>{{ item.nome }}
+                                {% if empresas_filtro|length > 1 %}<small class="text-secondary"> · {{ item.empresa_nome }}</small>{% endif %}
+                            </button>
+                            <strong>{{ item.percentual_fmt }}</strong>
+                        </div>
+                        <div class="purchase-budget-bar"><i style="width: {{ item.percentual|unlocalize }}%"></i></div>
+                    </div>
+                    {% empty %}<div class="purchase-budget-empty">Nenhum item com budget configurado para esta dimensão.</div>{% endfor %}
+                </div>
+                <p class="small text-secondary mt-3 mb-0" data-budget-search-status aria-live="polite">{{ dados.top_itens|length }} de {{ dados.total_itens }} itens. Busque para encontrar os demais.</p>
+            {% else %}
             <div class="purchase-budget-ranking">
                 {% for item in dados.top_itens %}
                     <div class="purchase-budget-ranking-row purchase-budget-row-{{ item.tom }}">
@@ -57,7 +82,7 @@
                             <strong>{{ item.percentual_fmt }}</strong>
                         </div>
                         <div class="purchase-budget-bar">
-                            <i style="width: {{ item.percentual }}%"></i>
+                            <i style="width: {{ item.percentual|unlocalize }}%"></i>
                         </div>
                     </div>
                 {% empty %}
@@ -66,6 +91,7 @@
                     </div>
                 {% endfor %}
             </div>
+            {% endif %}
         </article>
 
         <article class="purchase-budget-card">
@@ -87,10 +113,32 @@
                     <strong>{{ dados.status.atencao }}</strong>
                 </div>
                 <div>
-                    <span><i class="is-danger"></i>Estourado (>=100%)</span>
+                    <span><i class="is-danger"></i>Estourado ({% if area_slug == "financeiro" %}>100%{% else %}>=100%{% endif %})</span>
                     <strong>{{ dados.status.estourado }}</strong>
                 </div>
             </div>
         </article>
     </div>
 </section>
+
+{% if area_slug == "financeiro" %}
+<div class="modal fade" id="budget-details-modal" tabindex="-1" aria-labelledby="budget-details-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div><h2 class="modal-title fs-5" id="budget-details-title">Contas do budget</h2><p class="small text-secondary mb-0" data-budget-period></p></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-secondary">Somente valores efetivamente pagos. O período considera a previsão de pagamento; valores com rateio mostram apenas a parcela deste item.</p>
+                <div data-budget-detail-status role="status" aria-live="polite"></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle"><thead><tr><th>Cliente / Fornecedor</th><th>NF</th><th>Previsão de pagamento</th><th>Último pagamento</th><th class="text-end">Valor no budget</th></tr></thead><tbody data-budget-detail-rows></tbody></table>
+                </div>
+                <button type="button" class="btn btn-outline-primary" data-budget-load-more hidden>Carregar mais</button>
+            </div>
+            <div class="modal-footer justify-content-between"><span data-budget-detail-count></span><strong data-budget-detail-total></strong></div>
+        </div>
+    </div>
+</div>
+{% endif %}

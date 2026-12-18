@@ -701,6 +701,9 @@ def parametros_budget(request, empresa_slug, area_slug="compras"):
         configuracao = BudgetConfiguracaoCompra.objects.select_for_update().get(pk=configuracao.pk)
     tipos_permitidos = tipos_modulo(area_slug)
     def redirect_budget(tipo=None):
+        if area_slug == "financeiro" and request.method == "POST":
+            from apps.dashboards.budget_notifications import verificar_budget_com_seguranca
+            transaction.on_commit(lambda: verificar_budget_com_seguranca(empresa))
         return _redirect_budget(empresa, tipo, area_slug)
     # Reject another module's operations even if submitted directly.
     if request.method == "POST":

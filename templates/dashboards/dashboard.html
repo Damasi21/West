@@ -11,6 +11,7 @@
 {% block extra_js %}
 {% if titulos_financeiros %}<script src="{% static 'js/titulos_financeiros.js' %}?v={{ static_asset_version }}"></script>{% endif %}
 {% if pode_cadastrar_conta_local %}<script src="{% static 'js/conta_pagar_local.js' %}?v={{ static_asset_version }}"></script>{% endif %}
+{% if area_slug == "financeiro" and dashboard_slug == "budget" %}<script src="{% static 'js/budget_financeiro.js' %}?v={{ static_asset_version }}"></script>{% endif %}
 {% endblock %}
 
 {% block content %}

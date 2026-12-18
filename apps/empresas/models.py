@@ -3041,3 +3041,33 @@ class AgendamentoSincronizacaoOmie(models.Model):
 
     def __str__(self):
         return f"{self.empresa} - {self.get_tipo_agendamento_display()}"
+
+
+class NotificacaoSistema(models.Model):
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="notificacoes_sistema")
+    dimensao = models.CharField(max_length=20)
+    referencia_codigo = models.CharField(max_length=120, blank=True)
+    total = models.BooleanField(default=False)
+    inicio = models.DateField()
+    fim = models.DateField()
+    limiar = models.PositiveSmallIntegerField()
+    titulo = models.CharField(max_length=255)
+    mensagem = models.TextField()
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-criada_em", "-pk"]
+        constraints = [models.UniqueConstraint(
+            fields=["empresa", "dimensao", "referencia_codigo", "total", "inicio", "fim", "limiar"],
+            name="notificacao_budget_periodo_unica",
+        )]
+        indexes = [models.Index(fields=["empresa", "-criada_em"], name="notificacao_empresa_data_idx")]
+
+
+class LeituraNotificacao(models.Model):
+    notificacao = models.ForeignKey(NotificacaoSistema, on_delete=models.CASCADE, related_name="leituras")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    lida_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notificacao", "usuario"], name="notificacao_usuario_lida_unica")]

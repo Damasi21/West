@@ -4,6 +4,7 @@ from apps.compras import views as compras_views
 from apps.empresas import views as empresas_views
 
 from . import views
+from . import budget_views
 from .pagamento_nfe_views import nota_pagamento
 from .contas_pagar_local_views import cadastrar_conta_pagar_local, listar_contas_pagar_locais, baixar_anexo_conta_local, enviar_contas_pagar_locais
 
@@ -11,6 +12,7 @@ from .contas_pagar_local_views import cadastrar_conta_pagar_local, listar_contas
 app_name = "dashboards"
 
 urlpatterns = [
+    path("financeiro/budget/detalhes/", budget_views.detalhes, name="budget_detalhes"),
     path("parametros/budget/financeiro/", compras_views.parametros_budget, {"area_slug": "financeiro"}, name="budget_financeiro"),
     path("financeiro/contas-a-pagar/locais/enviar/", enviar_contas_pagar_locais, name="enviar_contas_pagar_locais"),
     path("financeiro/contas-a-pagar/cadastrar/", cadastrar_conta_pagar_local, name="cadastrar_conta_pagar_local"),

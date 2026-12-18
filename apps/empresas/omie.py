@@ -5139,6 +5139,9 @@ def executar_sincronizacao_omie(sincronizacao_id):
             SincronizacaoOmie.objects.select_for_update().get(pk=sincronizacao_id)
             _verificar_parada_sincronizacao()
             sincronizacao.save(update_fields=update_fields)
+            if recurso_selecionado in (SincronizacaoOmie.Recurso.COMPLETA, SincronizacaoOmie.Recurso.FINANCEIRO):
+                from apps.dashboards.budget_notifications import verificar_budget_com_seguranca
+                transaction.on_commit(lambda: verificar_budget_com_seguranca(sincronizacao.empresa))
     except SincronizacaoOmieInterrompida:
         sincronizacao.status = SincronizacaoOmie.Status.INTERROMPIDA
         sincronizacao.finalizada_em = timezone.now()

@@ -2,11 +2,14 @@ from django.urls import path
 
 from . import views
 from . import white_label_views
+from . import notifications_views
 
 
 app_name = "empresas"
 
 urlpatterns = [
+    path("notificacoes/", notifications_views.listar, name="notificacoes"),
+    path("notificacoes/lidas/", notifications_views.marcar_lidas, name="notificacoes_lidas"),
     path("configuracoes/white-label/", white_label_views.lista, name="white_label"),
     path("configuracoes/white-label/novo/", white_label_views.cadastro, name="white_label_novo"),
     path("configuracoes/white-label/<slug:slug>/", white_label_views.cadastro, name="white_label_editar"),

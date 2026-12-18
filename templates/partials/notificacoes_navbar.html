@@ -1,15 +1,22 @@
-<div class="dropdown navbar-notifications">
-    <button class="btn settings-menu notifications-toggle" type="button" id="navbar-notifications-toggle"
-            data-bs-toggle="dropdown" aria-expanded="false" aria-controls="navbar-notifications-panel"
+<div class="dropdown navbar-notifications" data-system-notifications data-list-url="{% url 'empresas:notificacoes' %}" data-read-url="{% url 'empresas:notificacoes_lidas' %}">
+    <button class="btn settings-menu notifications-toggle position-relative" type="button" id="navbar-notifications-toggle"
+            data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-controls="navbar-notifications-panel"
             aria-label="Notificações" title="Notificações">
         <i class="bi bi-bell" aria-hidden="true"></i>
+        <span class="notification-badge" data-notification-badge hidden></span>
     </button>
     <section class="dropdown-menu dropdown-menu-end notifications-menu p-0 shadow border-0"
              id="navbar-notifications-panel" aria-labelledby="navbar-notifications-title">
-        <div class="px-3 py-3 border-bottom">
+        <div class="px-3 py-3 border-bottom d-flex align-items-center justify-content-between gap-2">
             <h2 class="h6 mb-0" id="navbar-notifications-title">Notificações</h2>
+            <form method="post" action="{% url 'empresas:notificacoes_lidas' %}" data-notifications-read-form>
+                {% csrf_token %}
+                <button type="submit" class="btn btn-link btn-sm p-0" data-notifications-read-all hidden>Marcar todas como lidas</button>
+            </form>
         </div>
-        <div class="px-4 py-4 text-center">
+        <p class="small text-secondary px-3 mb-0" data-notification-status role="status" aria-live="polite"></p>
+        <ul class="list-unstyled mb-0 notifications-list" data-notification-list></ul>
+        <div class="px-4 py-4 text-center" data-notification-empty>
             <i class="bi bi-bell-slash fs-3 text-secondary" aria-hidden="true"></i>
             <p class="fw-semibold mt-2 mb-1">Nenhuma notificação no momento</p>
             <p class="small text-secondary mb-0">Os avisos do sistema aparecerão aqui.</p>

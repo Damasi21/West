@@ -5316,3 +5316,17 @@
         flex-wrap: wrap;
     }
 }
+
+.budget-ranking-search { position: relative; width: min(260px, 100%); }
+.budget-ranking-search > i { position: absolute; left: .65rem; top: .45rem; color: var(--muted); }
+.budget-ranking-search input { padding-left: 2rem; }
+.budget-item-link { border: 0; padding: 0; background: transparent; color: var(--blue); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.budget-item-link:hover { text-decoration: underline; }
+.budget-item-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: currentColor; margin-right: .5rem; }
+.purchase-budget-row-danger .budget-item-dot { color: #ef405f; }
+.purchase-budget-row-warning .budget-item-dot { color: #ffbc35; }
+.purchase-budget-row-success .budget-item-dot { color: #0e7c73; }
+.purchase-budget-ranking-row[hidden], [data-budget-load-more][hidden] { display: none !important; }
+[data-budget-ranking] { max-height: 34rem; overflow-y: auto; }
+[data-budget-financeiro] .purchase-budget-card-header { flex-wrap: wrap; gap: 1rem; }
+[data-budget-financeiro] .purchase-budget-ranking-row > div:first-child { gap: .8rem; }
