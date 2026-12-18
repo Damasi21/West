@@ -40,6 +40,7 @@
                 <thead>
                     <tr>
                         <th>Empresa</th>
+                        <th>Grupo</th>
                         <th>CNPJ</th>
                         <th>Status</th>
                         <th class="text-end">Ações</th>
@@ -63,6 +64,13 @@
                                     </div>
                                 </div>
                             </td>
+                            <td>
+                                {% if empresa.grupo %}
+                                    {{ empresa.grupo }}
+                                {% else %}
+                                    <span class="text-secondary">Sem grupo</span>
+                                {% endif %}
+                            </td>
                             <td>{{ empresa.cnpj }}</td>
                             <td>
                                 {% if empresa.ativa %}
@@ -79,7 +87,7 @@
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="4" class="text-center text-secondary py-5">Nenhuma empresa cadastrada.</td>
+                            <td colspan="5" class="text-center text-secondary py-5">Nenhuma empresa cadastrada.</td>
                         </tr>
                     {% endfor %}
                 </tbody>
