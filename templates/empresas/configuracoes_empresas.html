@@ -25,6 +25,24 @@
 </section>
 
 <section class="container pb-5">
+    <form method="get" action="{% url 'empresas:configuracoes' %}" class="row g-3 align-items-end mb-4">
+        <div class="col-12 col-md-6 col-lg-4">
+            <label for="filtro-grupo" class="form-label">Grupo</label>
+            <select id="filtro-grupo" name="grupo" class="form-select" onchange="this.form.requestSubmit()">
+                <option value="" {% if not grupo_selecionado %}selected{% endif %}>Todos os grupos</option>
+                <option value="__sem_grupo__" {% if grupo_selecionado == '__sem_grupo__' %}selected{% endif %}>Sem grupo</option>
+                {% for grupo in grupos %}
+                    <option value="{{ grupo }}" {% if grupo_selecionado == grupo %}selected{% endif %}>{{ grupo }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <noscript class="col-auto"><button type="submit" class="btn btn-primary">Filtrar</button></noscript>
+        {% if grupo_selecionado %}
+            <div class="col-auto">
+                <a href="{% url 'empresas:configuracoes' %}" class="btn btn-outline-secondary">Limpar filtro</a>
+            </div>
+        {% endif %}
+    </form>
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-lg-3">
             <div class="settings-stat"><span>Total</span><strong>{{ total_empresas }}</strong></div>
@@ -87,7 +105,7 @@
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="5" class="text-center text-secondary py-5">Nenhuma empresa cadastrada.</td>
+                            <td colspan="5" class="text-center text-secondary py-5">{% if grupo_selecionado %}Nenhuma empresa encontrada para este grupo.{% else %}Nenhuma empresa cadastrada.{% endif %}</td>
                         </tr>
                     {% endfor %}
                 </tbody>

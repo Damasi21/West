@@ -231,11 +231,23 @@ def _obter_empresa_administravel(empresa_slug):
 def configuracoes_empresas(request):
     _exigir_administrador(request)
     empresas = Empresa.objects.all()
+    grupos = list(
+        empresas.exclude(grupo="").order_by("grupo").values_list("grupo", flat=True).distinct()
+    )
+    grupo_selecionado = request.GET.get("grupo", "")
+    if grupo_selecionado == "__sem_grupo__":
+        empresas = empresas.filter(grupo="")
+    elif grupo_selecionado in grupos:
+        empresas = empresas.filter(grupo=grupo_selecionado)
+    else:
+        grupo_selecionado = ""
     return render(
         request,
         "empresas/configuracoes_empresas.html",
         {
             "empresas": empresas,
+            "grupos": grupos,
+            "grupo_selecionado": grupo_selecionado,
             "total_empresas": empresas.count(),
             "total_ativas": empresas.filter(ativa=True).count(),
         },

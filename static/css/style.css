@@ -70,6 +70,18 @@ a { text-decoration: none; }
     background: rgba(255, 255, 255, .14);
     border-color: rgba(255, 255, 255, .3);
 }
+.notifications-toggle { justify-content: center; min-width: 38px; min-height: 38px; }
+.notifications-menu { width: min(22rem, calc(100vw - 2rem)); border-radius: 14px; }
+@media (max-width: 991.98px) {
+    .app-navbar .navbar-notifications { position: static; }
+    .app-navbar .notifications-menu { right: 1rem; left: auto; top: 100%; }
+}
+@media (max-width: 575.98px) {
+    .app-navbar .navbar-brand { margin-right: .5rem; min-width: 0; }
+    .app-navbar .brand-logo { width: clamp(90px, 30vw, 128px); }
+    .app-navbar .settings-menu, .app-navbar .user-menu { padding-inline: .5rem; }
+    .navbar-actions { flex-shrink: 0; }
+}
 .user-avatar {
     display: inline-grid;
     place-items: center;
