@@ -37,8 +37,8 @@ class BudgetInteractionsTests(TestCase):
         self.client.force_login(self.usuario)
         self.url = reverse('dashboards:dashboard',args=[self.empresa.slug,'financeiro','budget'])
         self.detalhes = reverse('dashboards:budget_detalhes',args=[self.empresa.slug])
-        self.listar = reverse('empresas:notificacoes')
-        self.ler = reverse('empresas:notificacoes_lidas')
+        self.listar = reverse('empresas:notificacoes',args=[self.empresa.slug])
+        self.ler = reverse('empresas:notificacoes_lidas',args=[self.empresa.slug])
         patcher = patch('apps.dashboards.budget_notifications.timezone.localdate', return_value=date(2026,2,20))
         patcher.start();self.addCleanup(patcher.stop)
 
@@ -117,8 +117,8 @@ class BudgetInteractionsTests(TestCase):
         verificar_budget_financeiro(self.empresa)
         self.assertEqual(NotificacaoSistema.objects.count(),6)
         MovimentoFinanceiroOmie.objects.update(valor_pago=1000);verificar_budget_financeiro(self.empresa)
-        self.assertEqual(NotificacaoSistema.objects.filter(limiar=100).count(),0)
-        self.assertEqual(self.dados()['itens_estourados'],0)
+        self.assertEqual(NotificacaoSistema.objects.filter(limiar=100).count(),6)
+        self.assertEqual(self.dados()['itens_estourados'],1)
         MovimentoFinanceiroOmie.objects.update(valor_pago=1000.01);verificar_budget_financeiro(self.empresa)
         self.assertEqual(NotificacaoSistema.objects.filter(limiar=100).count(),6)
         self.assertEqual(self.dados()['itens_estourados'],1)
@@ -160,7 +160,9 @@ class BudgetInteractionsTests(TestCase):
         admin=get_user_model().objects.create_user(username='root-budget',is_superuser=True,is_staff=True)
         self.client.force_login(admin)
         with self.settings(ALLOWED_HOSTS=['testserver','marca-a.example.com']):
-            self.assertEqual(self.client.get(self.listar,HTTP_HOST='marca-a.example.com').json()['nao_lidas'],0)
+            self.assertEqual(self.client.get(self.listar,HTTP_HOST='marca-a.example.com').status_code,404)
+            url_b=reverse('empresas:notificacoes',args=[self.empresa_b.slug])
+            self.assertEqual(self.client.get(url_b,HTTP_HOST='marca-a.example.com').json()['nao_lidas'],0)
             self.assertEqual(self.client.get(self.detalhes,{'token':token,'empresa':self.empresa.pk,'codigo':'11'},HTTP_HOST='marca-a.example.com').status_code,404)
 
     def test_search_renders_items_beyond_the_initial_six_and_links(self):
@@ -234,3 +236,63 @@ class BudgetInteractionsTests(TestCase):
         sync.status='concluida';sync.save()
         verificar_budget_financeiro(self.empresa)
         self.assertEqual(NotificacaoSistema.objects.count(),6)
+
+    def test_company_bell_is_absent_from_main_menu_and_scoped_inside_company(self):
+        self.assertNotContains(self.client.get(reverse('empresas:lista')),'data-system-notifications')
+        response=self.client.get(self.url)
+        self.assertContains(response,'data-system-notifications')
+        self.assertContains(response,self.listar)
+        self.assertContains(response,'data-company-name="Empresa A"')
+        self.assertEqual(self.client.get('/notificacoes/').status_code,404)
+
+    def test_company_counts_and_read_all_never_touch_another_authorized_company(self):
+        EmpresaUsuario.objects.create(empresa=self.empresa_b,usuario=self.usuario,papel='gestor')
+        self.conta();verificar_budget_financeiro(self.empresa)
+        evento_b=NotificacaoSistema.objects.create(empresa=self.empresa_b,dimensao='projeto',referencia_codigo='11',
+            inicio=date(2026,1,1),fim=date(2026,12,31),limiar=100,titulo='Outra empresa',mensagem='Outra empresa')
+        url_b=reverse('empresas:notificacoes',args=[self.empresa_b.slug])
+        self.assertEqual(self.client.get(self.listar).json()['nao_lidas'],6)
+        self.assertEqual(self.client.get(url_b).json()['nao_lidas'],1)
+        self.assertEqual(self.client.post(self.ler,{'id':evento_b.pk}).status_code,404)
+        self.assertEqual(self.client.post(self.ler).status_code,200)
+        self.assertEqual(self.client.get(self.listar).json()['nao_lidas'],0)
+        self.assertEqual(self.client.get(url_b).json()['nao_lidas'],1)
+        self.assertFalse(LeituraNotificacao.objects.filter(notificacao=evento_b,usuario=self.usuario).exists())
+
+    def test_hundred_percent_alerts_have_priority_over_newer_eighty_percent_notices(self):
+        self.conta(pago=1000);verificar_budget_financeiro(self.empresa)
+        ids_100=set(NotificacaoSistema.objects.filter(empresa=self.empresa,limiar=100).values_list('pk',flat=True))
+        for i in range(35):
+            NotificacaoSistema.objects.create(empresa=self.empresa,dimensao='projeto',referencia_codigo='extra-'+str(i),
+                inicio=date(2026,1,1),fim=date(2026,12,31),limiar=80,titulo='Atenção',mensagem='Atenção')
+        itens=self.client.get(self.listar).json()['itens']
+        self.assertEqual(len(itens),30)
+        self.assertTrue(ids_100.issubset(n['id'] for n in itens))
+        self.assertTrue(all(n['tom']=='danger' for n in itens[:6]))
+
+    def test_percentages_below_threshold_are_not_rounded_up_to_100_or_80(self):
+        self.conta(pago=Decimal('999.99'));verificar_budget_financeiro(self.empresa)
+        self.assertEqual(self.dados()['itens'][0]['percentual_fmt'],'99,99%')
+        self.assertFalse(NotificacaoSistema.objects.filter(limiar=100).exists())
+        MovimentoFinanceiroOmie.objects.update(valor_pago=Decimal('799.99'))
+        self.assertEqual(self.dados()['itens'][0]['percentual_fmt'],'79,99%')
+
+    def test_legacy_monthly_project_budget_emits_annual_alert_even_without_current_month_limit(self):
+        self.config.tipos_controle=['produto'];self.config.tipo_controle='produto'
+        self.config.periodicidades_controle={'projeto':'mensal'};self.config.save()
+        BudgetLimiteCompra.objects.filter(empresa=self.empresa,tipo_controle='projeto').update(mes=1,limite_compra=100)
+        self.conta(pago=200,data_previsao=date(2026,1,10))
+        verificar_budget_financeiro(self.empresa)
+        anual=NotificacaoSistema.objects.filter(empresa=self.empresa,dimensao='projeto',inicio=date(2026,1,1),fim=date(2026,12,31))
+        self.assertEqual(anual.count(),4)
+        self.assertEqual(anual.filter(limiar=100).count(),2)
+        self.assertFalse(NotificacaoSistema.objects.filter(empresa=self.empresa,inicio=date(2026,2,1)).exists())
+        verificar_budget_financeiro(self.empresa)
+        self.assertEqual(anual.count(),4)
+        self.assertEqual(self.client.get(self.listar).json()['nao_lidas'],4)
+
+    def test_notification_check_does_not_scan_finances_without_a_positive_budget(self):
+        BudgetLimiteCompra.objects.filter(empresa=self.empresa).update(limite_compra=0)
+        with patch('apps.dashboards.budget_notifications.budget_compras') as calcular:
+            verificar_budget_financeiro(self.empresa)
+            calcular.assert_not_called()

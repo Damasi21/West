@@ -1,15 +1,15 @@
-<div class="dropdown navbar-notifications" data-system-notifications data-list-url="{% url 'empresas:notificacoes' %}" data-read-url="{% url 'empresas:notificacoes_lidas' %}">
+<div class="dropdown navbar-notifications" data-system-notifications data-company-name="{{ empresa.nome_fantasia|default:empresa.nome }}" data-list-url="{% url 'empresas:notificacoes' empresa.slug %}" data-read-url="{% url 'empresas:notificacoes_lidas' empresa.slug %}">
     <button class="btn settings-menu notifications-toggle position-relative" type="button" id="navbar-notifications-toggle"
             data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-controls="navbar-notifications-panel"
-            aria-label="Notificações" title="Notificações">
+            aria-label="Notificações de {{ empresa.nome_fantasia|default:empresa.nome }}" title="Notificações desta empresa">
         <i class="bi bi-bell" aria-hidden="true"></i>
         <span class="notification-badge" data-notification-badge hidden></span>
     </button>
     <section class="dropdown-menu dropdown-menu-end notifications-menu p-0 shadow border-0"
              id="navbar-notifications-panel" aria-labelledby="navbar-notifications-title">
         <div class="px-3 py-3 border-bottom d-flex align-items-center justify-content-between gap-2">
-            <h2 class="h6 mb-0" id="navbar-notifications-title">Notificações</h2>
-            <form method="post" action="{% url 'empresas:notificacoes_lidas' %}" data-notifications-read-form>
+            <div class="notification-heading"><h2 class="h6 mb-0" id="navbar-notifications-title">Notificações</h2><small class="text-secondary">{{ empresa.nome_fantasia|default:empresa.nome }}</small></div>
+            <form method="post" action="{% url 'empresas:notificacoes_lidas' empresa.slug %}" data-notifications-read-form>
                 {% csrf_token %}
                 <button type="submit" class="btn btn-link btn-sm p-0" data-notifications-read-all hidden>Marcar todas como lidas</button>
             </form>

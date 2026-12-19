@@ -5,14 +5,35 @@ from urllib.parse import urlencode
 from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
-from apps.compras.models import BudgetConfiguracaoCompra
+from apps.compras.models import BudgetConfiguracaoCompra, BudgetLimiteCompra
 from apps.empresas.models import NotificacaoSistema, LeituraNotificacao, SincronizacaoOmie
 from apps.empresas.services import empresas_permitidas, usuario_pode_acessar_dashboard
-from .budget_services import budget_compras
+from .budget_services import budget_compras, _formatar_percentual_financeiro, _opcoes_dimensao
 from .dre_services import _formatar_moeda
 
 logger = logging.getLogger(__name__)
 DIMENSOES = {"projeto", "departamento", "categoria"}
+
+
+def _registrar_alertas(empresa, dados):
+    alvos = [(False, item["codigo"], item["nome"], item["budget"], item["gasto"]) for item in dados["itens"]]
+    alvos.append((True, "", f"Total — {dados['dimensao_rotulo']}", dados["total_budget"], dados["total_gasto"]))
+    for total, codigo, nome, limite, gasto in alvos:
+        if limite <= 0:
+            continue
+        percentual = gasto / limite * Decimal("100")
+        for limiar in (80, 100):
+            if percentual < limiar:
+                continue
+            texto = "atingiu 80%" if limiar == 80 else "atingiu 100%"
+            NotificacaoSistema.objects.get_or_create(
+                empresa=empresa, dimensao=dados["dimensao"], referencia_codigo=codigo, total=total,
+                inicio=dados["periodo_inicio"], fim=dados["periodo_fim"], limiar=limiar,
+                defaults={"titulo": f"Budget {texto}", "mensagem":
+                    f"{empresa.nome_fantasia or empresa.nome} · {nome}: {_formatar_moeda(gasto)} de {_formatar_moeda(limite)} "
+                    f"({_formatar_percentual_financeiro(percentual)} consumido) "
+                    f"no período de {dados['periodo_inicio']:%d/%m/%Y} a {dados['periodo_fim']:%d/%m/%Y}."},
+            )
 
 
 def verificar_budget_financeiro(empresa):
@@ -23,30 +44,19 @@ def verificar_budget_financeiro(empresa):
     if not configuracao or not empresa.ativa:
         return
     hoje = timezone.localdate()
-    for dimensao in configuracao.tipos_selecionados:
+    # Same dimension selection as the dashboard, including its legacy fallback.
+    for opcao in _opcoes_dimensao(empresa, [empresa.pk], "financeiro"):
+        dimensao = opcao["valor"]
         if dimensao not in DIMENSOES:
             continue
-        mensal = configuracao.periodicidades_controle.get(dimensao, "anual") == "mensal"
-        periodo = f"mes-{hoje:%Y-%m}" if mensal else f"ano-{hoje.year}"
-        dados = budget_compras(empresa, periodo, "", "", [empresa.pk], dimensao, area_slug="financeiro")
-        alvos = [(False, item["codigo"], item["nome"], item["budget"], item["gasto"]) for item in dados["itens"]]
-        alvos.append((True, "", f"Total — {dados['dimensao_rotulo']}", dados["total_budget"], dados["total_gasto"]))
-        for total, codigo, nome, limite, gasto in alvos:
-            if limite <= 0:
-                continue
-            percentual = gasto / limite * Decimal("100")
-            for limiar in (80, 100):
-                if (limiar == 80 and percentual < 80) or (limiar == 100 and percentual <= 100):
-                    continue
-                texto = "atingiu 80%" if limiar == 80 else "ultrapassou 100%"
-                NotificacaoSistema.objects.get_or_create(
-                    empresa=empresa, dimensao=dimensao, referencia_codigo=codigo, total=total,
-                    inicio=dados["periodo_inicio"], fim=dados["periodo_fim"], limiar=limiar,
-                    defaults={"titulo": f"Budget {texto}"[:255], "mensagem":
-                        f"{empresa.nome_fantasia or empresa.nome} · {nome}: {_formatar_moeda(gasto)} de {_formatar_moeda(limite)} "
-                        f"({percentual:.1f}% consumido) "
-                        f"no período de {dados['periodo_inicio']:%d/%m/%Y} a {dados['periodo_fim']:%d/%m/%Y}."},
-                )
+        if not BudgetLimiteCompra.objects.filter(empresa=empresa, tipo_controle=dimensao, limite_compra__gt=0).exists():
+            continue
+        periodos = [f"ano-{hoje.year}"]
+        if configuracao.periodicidades_controle.get(dimensao, "anual") == "mensal":
+            periodos.insert(0, f"mes-{hoje:%Y-%m}")
+        for periodo in periodos:
+            dados = budget_compras(empresa, periodo, "", "", [empresa.pk], dimensao, area_slug="financeiro")
+            _registrar_alertas(empresa, dados)
 
 
 def verificar_budget_com_seguranca(empresa):
@@ -57,12 +67,12 @@ def verificar_budget_com_seguranca(empresa):
         logger.exception("Falha ao verificar alertas de budget da empresa %s", empresa.pk)
 
 
-def notificacoes_visiveis(usuario):
-    candidatas = empresas_permitidas(usuario).filter(
-        pk__in=NotificacaoSistema.objects.values("empresa_id"),
-    )
-    ids = [e.pk for e in candidatas if usuario_pode_acessar_dashboard(usuario, e, "financeiro", "budget")]
-    return NotificacaoSistema.objects.filter(empresa_id__in=ids).select_related("empresa").annotate(
+def notificacoes_visiveis(usuario, empresa):
+    permitida = empresas_permitidas(usuario).filter(pk=empresa.pk).values("pk")
+    queryset = NotificacaoSistema.objects.filter(empresa_id__in=permitida)
+    if not usuario_pode_acessar_dashboard(usuario, empresa, "financeiro", "budget"):
+        queryset = queryset.none()
+    return queryset.select_related("empresa").annotate(
         lida=Exists(LeituraNotificacao.objects.filter(notificacao_id=OuterRef("pk"), usuario=usuario)),
     )
 

@@ -18,7 +18,7 @@
                         </span>
                     {% endif %}
                 {% endif %}
-                {% include "partials/notificacoes_navbar.html" %}
+                {% if empresa %}{% include "partials/notificacoes_navbar.html" %}{% endif %}
                 {% if user.is_superuser or pode_administrar_empresa or pode_gerenciar_usuarios or pode_gerenciar_white_label or pode_replicar_dados %}
                     <div class="dropdown">
                         <button class="btn settings-menu dropdown-toggle" data-bs-toggle="dropdown">

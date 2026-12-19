@@ -1972,3 +1972,5 @@ a { text-decoration: none; }
 .notification-entry small { color: var(--muted); }
 .notification-entry:hover, .notification-entry.is-unread { background: var(--blue-light); }
 [hidden].notification-badge, [hidden][data-notifications-read-all], [hidden][data-notification-empty] { display: none !important; }
+
+.notification-heading { min-width: 0; overflow-wrap: anywhere; }

@@ -39,7 +39,7 @@
     <script src="{% static 'js/charts.js' %}?v={{ static_asset_version }}"></script>
     <script src="{% static 'js/dashboard.js' %}?v={{ static_asset_version }}"></script>
     <script src="{% static 'js/filtros.js' %}?v={{ static_asset_version }}"></script>
-    {% if user.is_authenticated %}<script src="{% static 'js/notificacoes.js' %}?v={{ static_asset_version }}"></script>{% endif %}
+    {% if user.is_authenticated and empresa %}<script src="{% static 'js/notificacoes.js' %}?v={{ static_asset_version }}"></script>{% endif %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>

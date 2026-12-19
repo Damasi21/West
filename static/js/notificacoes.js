@@ -8,6 +8,7 @@
     const form = root.querySelector('[data-notifications-read-form]');
     const readAll = root.querySelector('[data-notifications-read-all]');
     const status = root.querySelector('[data-notification-status]');
+    const label = root.dataset.companyName ? `Notificações de ${root.dataset.companyName}` : 'Notificações';
     let busy = false, paused = false;
     async function markRead(id) {
         const data = new FormData(form); if (id) data.set('id', String(id));
@@ -23,7 +24,7 @@
             if (!response.ok) throw new Error('Não foi possível atualizar as notificações.');
             const data = await response.json();
             badge.hidden = !data.nao_lidas; badge.textContent = data.nao_lidas > 99 ? '99+' : String(data.nao_lidas);
-            toggle.setAttribute('aria-label', data.nao_lidas ? `Notificações: ${data.nao_lidas} não lidas` : 'Notificações');
+            toggle.setAttribute('aria-label', data.nao_lidas ? `${label}: ${data.nao_lidas} não lidas` : label);
             readAll.hidden = !data.nao_lidas;
             list.replaceChildren(); empty.hidden = data.itens.length > 0; status.textContent = '';
             data.itens.forEach(item => {

@@ -1,7 +1,7 @@
 """Calculos do dashboard de Budget de Compras."""
 
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 
 from apps.compras.models import BudgetConfiguracaoCompra, BudgetLimiteCompra
 from apps.compras.budget_scopes import dimensoes_modulo
@@ -21,6 +21,12 @@ def _decimal(valor):
 
 def _formatar_percentual(valor):
     return f"{valor:.0f}%"
+
+
+def _formatar_percentual_financeiro(valor):
+    # A displayed 100% must never mean 99.6% rounded upwards.
+    texto = format(valor.quantize(Decimal("0.01"), rounding=ROUND_DOWN), "f").rstrip("0").rstrip(".")
+    return texto.replace(".", ",") + "%"
 
 
 def _opcoes_dimensao(empresa, empresas_ids, area_slug="compras"):
@@ -223,7 +229,7 @@ def budget_compras(
             budget += _decimal(registro.limite_compra) * multiplicador
         gasto = gastos.get((limite.empresa_id, limite.referencia_codigo), Decimal("0"))
         percentual = (gasto / budget * Decimal("100")) if budget > 0 else Decimal("0")
-        if percentual > 100 or (area_slug != "financeiro" and percentual >= 100):
+        if percentual >= 100:
             tom = "danger"
             status["estourado"] += 1
         elif percentual >= 80:
@@ -250,7 +256,7 @@ def budget_compras(
                 "saldo": budget - gasto,
                 "saldo_fmt": _formatar_moeda(budget - gasto),
                 "percentual": float(min(percentual, Decimal("130"))),
-                "percentual_fmt": _formatar_percentual(percentual),
+                "percentual_fmt": _formatar_percentual_financeiro(percentual) if area_slug == "financeiro" else _formatar_percentual(percentual),
                 "tom": tom,
             }
         )
@@ -283,7 +289,7 @@ def budget_compras(
         "saldo_fmt": _formatar_moeda(saldo),
         "saldo_tom": "danger" if saldo < 0 else "success",
         "percentual_total": float(min(percentual_total, Decimal("100"))),
-        "percentual_total_fmt": _formatar_percentual(percentual_total),
+        "percentual_total_fmt": _formatar_percentual_financeiro(percentual_total) if area_slug == "financeiro" else _formatar_percentual(percentual_total),
         "total_itens": len(itens),
         "itens_estourados": status["estourado"],
         "status": status,
